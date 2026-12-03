@@ -1,7 +1,7 @@
 // Le Monde à la craie : chargement, progression, passage d'un écran à l'autre.
 import { chargerMonde } from './carte.js';
 import { fiche, prochainSavoir } from './savoirs.js';
-import { charger, sauver, cle, cleRecord, versPartage, depuisPartage } from './progres.js';
+import { charger, sauver, cle, cleRecord, versPartage, depuisPartage, reprendreAnciennes } from './progres.js';
 import { dansNiveau, niveauValide } from './niveaux.js';
 import { ZONES_IDS, besoinEpreuve, nouvellesEtapes, tourFait, pourcentage, cleEpreuve, niveauOuvertContinent, prochainNiveau } from './regles.js';
 import { histoire } from './histoire.js';
@@ -33,15 +33,15 @@ const [monde, savoirs] = await Promise.all([chargerMonde('data/monde.json'),
   fetch('data/savoirs.json').then(r => (r.ok ? r.json() : {})).catch(() => ({}))]);
 const savoirsVus = new Map();
 const proprietes = new Map(monde.map(f => [f.properties.code, f.properties]));
-// Ludiworld : le kit, et le prénom de l'enfant (il arrive juste après le démarrage, par un message de Ludiworld).
+// Ludiworld : le kit. Le jeu ne se sert pas du prénom de l'enfant (Ludiworld ne le donne plus depuis le 3 décembre 2026,
+// et un ancien Ludiworld qui le donne encore ne change rien) : une seule progression sur l'appareil, sous monde-a-la-craie.v1.
 const Ludi = window.Ludi;
-let joueur = null, finDuTemps = false;
+const joueur = null;
+let finDuTemps = false;
 if (Ludi) {
   Ludi.init({ game: 'monde-a-la-craie' });
   if (Ludi.inLauncher()) {
     document.documentElement.classList.add('dans-ludi');
-    for (let i = 0; i < 20 && !Ludi.player(); i++) await new Promise(r => setTimeout(r, 50));
-    joueur = Ludi.player() ? Ludi.player().name : null;
     Ludi.onWrapUp(minutes => { if (minutes === 0) finDuTemps = true; });   // c'est l'heure : pas de nouvelle manche
     // La pause de Ludiworld : plus de musique ni de voix, et la manche en cours se met en pause (le chrono s'arrête).
     Ludi.onPause(() => { pauseMusique(true); globalThis.speechSynthesis?.cancel(); window.jeu?.app?.pauseLudi?.(); });
@@ -49,6 +49,10 @@ if (Ludi) {
 }
 const dansLudi = !!(Ludi && Ludi.inLauncher());
 const etat = charger(joueur);
+// La progression d'un enfant qui a joué quand elle était rangée sous son prénom : reprise ici, rien ne se perd (js/progres.js).
+// Elle n'est pas confiée à Ludiworld tout de suite (une copie plus récente venue d'un autre appareil doit pouvoir revenir) :
+// elle part avec la prochaine manche, comme le reste.
+reprendreAnciennes(etat);
 // Une vieille sauvegarde gardait le son et la voix (coupés parfois) : on la réécrit sans eux, le son vient de Ludiworld.
 try { const brut = JSON.parse(localStorage.getItem(cle(joueur)) || '{}'); if ('son' in brut || 'voix' in brut) sauver(joueur, etat); } catch { /* stockage bloqué */ }
 if (Ludi) {

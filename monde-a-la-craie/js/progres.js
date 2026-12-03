@@ -1,4 +1,7 @@
-// La progression, gardée sur l'appareil. Dans Ludiworld, une progression par enfant (rangée sous son prénom).
+// La progression, gardée sur l'appareil, sous une seule clé (monde-a-la-craie.v1).
+// Jusqu'au 3 décembre 2026, Ludiworld donnait le prénom de l'enfant et la progression était rangée sous lui
+// (monde-a-la-craie.v1.<prénom>). Ludiworld ne le donne plus, et le jeu ne s'en sert plus : il reprend ces anciennes
+// progressions dans la sienne (reprendreAnciennes), sans en rien perdre.
 
 import { NIVEAUX } from './niveaux.js';
 import { MEDAILLES, meilleure, cleEpreuve } from './regles.js';
@@ -8,6 +11,9 @@ const BASE = 'monde-a-la-craie.v1';
 export function cle(joueur) {
   return joueur ? BASE + '.' + encodeURIComponent(joueur) : BASE;
 }
+// Les progressions déjà reprises : { clé : empreinte de ce qu'elle contenait }. Une ancienne progression qui change encore
+// (une vieille version du jeu, encore en cache, qui joue une dernière fois sous le prénom) est reprise à nouveau.
+const REPRISES = 'monde-a-la-craie.reprises';
 
 function etatVide() {
   // langue null : celle de l'appareil. niveaux : le dernier niveau choisi pour chaque zone.
@@ -103,11 +109,71 @@ export function enregistrerEpreuve(etat, zone, niveau, resultats, medaille) {
   return { medaille, avant: avant || null, mieux: etat.medailles[k] !== avant };
 }
 
+function ecrire(joueur, etat, stockage) {
+  stockage.setItem(cle(joueur), JSON.stringify({
+    connus: [...etat.connus], meilleurs: etat.meilleurs, niveaux: etat.niveaux, langue: etat.langue,
+    voyage: etat.voyage, medailles: etat.medailles,
+  }));
+}
+
 export function sauver(joueur, etat, stockage = stockageParDefaut()) {
+  try { if (stockage) ecrire(joueur, etat, stockage); } catch { /* stockage plein ou bloqué : tant pis, le jeu continue */ }
+}
+
+// Ajoute une progression gardée à celle-ci, sans rien perdre ni de l'une ni de l'autre : les pays connus s'additionnent,
+// le meilleur temps et la meilleure médaille restent, le voyage s'additionne ; un niveau choisi ou une langue déjà là restent.
+function ajouter(e, d) {
+  if (!d || typeof d !== 'object') return false;
+  const a = appliquer(etatVide(), d);
+  for (const c of a.connus) e.connus.add(c);
+  for (const [k, t] of Object.entries(a.meilleurs)) if (!(e.meilleurs[k] <= t)) e.meilleurs[k] = t;
+  for (const [z, n] of Object.entries(a.niveaux)) if (!(z in e.niveaux)) e.niveaux[z] = n;
+  if (!e.langue && a.langue) e.langue = a.langue;
+  fusionnerVoyage(e.voyage, a.voyage);
+  fusionnerMedailles(e.medailles, a.medailles);
+  return true;
+}
+
+// Les progressions rangées sous un prénom sur cet appareil (avant le 3 décembre 2026), dans un ordre fixe.
+export function anciennesCles(stockage = stockageParDefaut()) {
+  const cles = [];
   try {
-    stockage && stockage.setItem(cle(joueur), JSON.stringify({
-      connus: [...etat.connus], meilleurs: etat.meilleurs, niveaux: etat.niveaux, langue: etat.langue,
-      voyage: etat.voyage, medailles: etat.medailles,
-    }));
-  } catch { /* stockage plein ou bloqué : tant pis, le jeu continue */ }
+    for (let i = 0; stockage && i < stockage.length; i++) {
+      const k = stockage.key(i);
+      if (typeof k === 'string' && k.startsWith(BASE + '.')) cles.push(k);
+    }
+  } catch { /* stockage bloqué */ }
+  return cles.sort();
+}
+
+// Petite empreinte d'un texte (FNV-1a) : savoir si une ancienne progression a changé depuis qu'on l'a reprise.
+function empreinte(texte) {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < texte.length; i++) { h ^= texte.charCodeAt(i); h = Math.imul(h, 0x01000193); }
+  return texte.length + '-' + (h >>> 0).toString(16);
+}
+
+// Reprend dans etat les progressions rangées sous un prénom, puis garde le tout sous la clé sans prénom.
+// Une seule : c'est celle de l'enfant, reprise telle quelle. Plusieurs (deux enfants, ou un pseudo changé) : elles
+// s'additionnent, pour que personne ne perde un pays, une médaille ou un tampon. Les anciennes clés restent sur l'appareil.
+// Rend le nombre de progressions reprises (0 : rien de neuf).
+export function reprendreAnciennes(etat, stockage = stockageParDefaut()) {
+  let n = 0, change = false;
+  try {
+    if (!stockage) return 0;
+    let vues = {};
+    try { vues = JSON.parse(stockage.getItem(REPRISES) || '{}') || {}; } catch { vues = {}; }
+    if (typeof vues !== 'object' || Array.isArray(vues)) vues = {};
+    for (const k of anciennesCles(stockage)) {
+      const brut = stockage.getItem(k);
+      if (!brut || vues[k] === empreinte(brut)) continue;
+      let d = null;
+      try { d = JSON.parse(brut); } catch { /* abîmée : rien à reprendre */ }
+      if (ajouter(etat, d)) n++;
+      vues[k] = empreinte(brut); change = true;
+    }
+    if (n) ecrire(null, etat, stockage);   // la progression d'abord : si elle ne s'écrit pas, on reprendra la prochaine fois
+    if (change) stockage.setItem(REPRISES, JSON.stringify(vues));
+  } catch { /* stockage plein ou bloqué : le jeu continue avec ce qu'il a repris */ }
+  return n;
 }

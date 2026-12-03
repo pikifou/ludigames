@@ -419,7 +419,7 @@ def test_appli(nav):
     page.wait_for_function("document.getElementById('jeu').contentWindow.jeu?.pret", timeout=15000)
     cadre = page.frames[1]
     verifier(cadre.evaluate('Ludi.inLauncher()'), 'dans Ludiworld : le kit le sait')
-    verifier(cadre.evaluate('jeu.app.joueur') == 'Joshua', f"dans Ludiworld : le prénom vient de Ludiworld ({cadre.evaluate('jeu.app.joueur')})")
+    verifier(cadre.evaluate('jeu.app.joueur') is None, f"ancien Ludiworld qui donne le prénom : le jeu ne s'en sert pas ({cadre.evaluate('jeu.app.joueur')})")
     cadre.click('[data-action="reglages"]')
     verifier(cadre.locator('[data-action="plein-ecran"], [data-action="installer"]').count() == 0, "dans Ludiworld : ni plein écran ni installation")
     cadre.click('[data-action="fermer"]')
@@ -440,7 +440,8 @@ def test_appli(nav):
     verifier(len(competences) == 12 and all(e['domain'] == 'geographie.pays' for e in competences),
              f'dans Ludiworld : une notion par question ({len(competences)})')
     verifier(any(e['item'] == 'Suède' for e in competences), 'dans Ludiworld : la notion porte le nom du pays')
-    verifier(cadre.evaluate("localStorage.getItem('monde-a-la-craie.v1.Joshua') !== null"), 'dans Ludiworld : progression rangée sous le prénom')
+    verifier(cadre.evaluate("localStorage.getItem('monde-a-la-craie.v1') !== null && localStorage.getItem('monde-a-la-craie.v1.Joshua') === null"),
+             'dans Ludiworld : progression rangée sans le prénom')
     page.evaluate("envoyer({ type: 'ludi:wrapup', minutes: 0 })")
     page.wait_for_timeout(1100)   # les boutons de fin ne répondent qu'après une seconde
     cadre.click('[data-action="changer"]')
@@ -451,6 +452,39 @@ def test_appli(nav):
     cadre.wait_for_selector('.fin', timeout=3000)
     verifier(cadre.locator('[data-action="encore"]').count() == 0, "temps écoulé : plus de « Encore une manche »")
     verifier(not erreurs, f'dans Ludiworld : aucune erreur ({erreurs[:2]})')
+    page.close()
+
+    # Ludiworld sans le prénom (3 décembre 2026) : un enfant qui a déjà joué quand sa progression était rangée sous son
+    # prénom la retrouve (4 pays), et la manche suivante l'envoie entière à Ludiworld.
+    page = nav.new_page(viewport={'width': 390, 'height': 844}, locale='fr-FR')
+    erreurs = []
+    page.on('pageerror', lambda e: erreurs.append(str(e)))
+    page.goto(f'{BASE}/package.json')
+    page.evaluate("""localStorage.setItem('monde-a-la-craie.v1.' + encodeURIComponent('Petit Loup'), JSON.stringify({ connus: ['FR', 'DE', 'IT', 'ES'],
+        meilleurs: { europe: 55 }, niveaux: {}, langue: null, voyage: { etapes: ['europe'], intro: true, fini: false, annonces: [] },
+        medailles: { 'europe-facile': 'or' } }))""")
+    page.goto(f'{BASE}/tests/lanceur.html?sansprenom')
+    page.wait_for_function("document.getElementById('jeu').contentWindow.jeu?.pret", timeout=15000)
+    cadre = page.frames[1]
+    verifier(cadre.evaluate('jeu.app.joueur') is None, 'sans prénom : aucun prénom')
+    connus = cadre.evaluate('jeu.app.etat.connus.size')
+    verifier(connus == 4, f'sans prénom : la progression rangée sous le prénom est reprise ({connus} pays, 4 attendus)')
+    verifier(cadre.evaluate("JSON.parse(localStorage.getItem('monde-a-la-craie.v1')).connus.length") == 4, 'sans prénom : gardée sous la clé sans prénom')
+    verifier(cadre.evaluate("localStorage.getItem('monde-a-la-craie.v1.' + encodeURIComponent('Petit Loup')) !== null"), "sans prénom : l'ancienne clé reste")
+    verifier(cadre.evaluate('jeu.app.etat.voyage.etapes.length') == 1, 'sans prénom : le tampon reste')
+    cadre.click('[data-zone="afrique"]')
+    cadre.click('[data-action="jouer"]')
+    cadre.wait_for_function("jeu.carte && jeu.carte.zone.id === 'afrique'")
+    jouer_dans_cadre(page, cadre)
+    cadre.wait_for_selector('.fin', timeout=3000)
+    page.wait_for_timeout(300)
+    sauvegardes = [m['event']['data'] for m in page.evaluate('recus') if m.get('type') == 'ludi:event' and m['event'].get('kind') == 'save']
+    derniere = sauvegardes[-1] if sauvegardes else {}
+    verifier(set(['FR', 'DE', 'IT', 'ES']) <= set(derniere.get('connus', [])) and len(derniere.get('connus', [])) > 4,
+             f"sans prénom : après une manche, Ludiworld reçoit tout (les 4 pays et les nouveaux : {len(derniere.get('connus', []))})")
+    verifier(derniere.get('medailles', {}).get('europe-facile') == 'or' and derniere.get('voyage', {}).get('etapes') == ['europe'],
+             'sans prénom : la médaille et le tampon partent aussi')
+    verifier(not erreurs, f'sans prénom : aucune erreur ({erreurs[:2]})')
     page.close()
 
     # Dans Ludiworld, téléphone en paysage, nom long : le compteur reste sur une ligne, hors du coin réservé.

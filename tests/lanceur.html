@@ -11,10 +11,12 @@
 <iframe id="jeu" src="../monde-a-la-craie/?graine=1&vite=1&sanshistoire=1" allow="autoplay; screen-wake-lock; gamepad"></iframe>
 <script>
   window.recus = [];
+  // ?sansprenom : le Ludiworld d'après le 3 décembre 2026, qui ne donne plus le prénom (player: null) ; sinon l'ancien.
+  const joueur = new URLSearchParams(location.search).has('sansprenom') ? null : { name: 'Joshua' };
   addEventListener('message', e => {
     if (e.source !== document.getElementById('jeu').contentWindow) return;
     recus.push(e.data);
-    if (e.data && e.data.type === 'ludi:hello') e.source.postMessage({ type: 'ludi:welcome', player: { name: 'Joshua' } }, e.origin);
+    if (e.data && e.data.type === 'ludi:hello') e.source.postMessage({ type: 'ludi:welcome', player: joueur }, e.origin);
   });
   window.envoyer = m => document.getElementById('jeu').contentWindow.postMessage(m, location.origin);
 </script>
