@@ -620,6 +620,11 @@ body.ludiworld .haut { padding-left: 130px; }
   .bulle-zone .leo-mini { min-width: 46px; }
   .perso .nom, .bulle-zone .leo-mini span { font-size: .8rem; padding: 2px 7px; }
   .bulle { padding: 10px 11px; }
+  /* Le titre de la leçon passe sur deux lignes plutôt que d'être coupé ; dans Ludiworld, on ne garde à gauche que la place de sa maison (52 px). */
+  .jeu .haut h2 { white-space: normal; text-wrap: balance; line-height: 1.02; }
+  body.ludiworld .haut { padding-left: 68px; }
+  /* Un peu de place au-dessus du plateau : l'étiquette « Regarde » qui dépasse ne passe plus sous « Suivant ». */
+  .zone-plateau { padding-top: 20px; }
 }
 /* Une explication : les cases montrées sont une image (pointillés, sans pulsation), et une étiquette dit qu'on regarde. */
 .plateau.demo .case.cible::after { background: rgba(255, 252, 240, .45); box-shadow: 0 0 0 3px rgba(47, 127, 122, .55); border: 0; animation: point .25s var(--rebond); }

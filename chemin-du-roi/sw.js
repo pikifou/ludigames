@@ -1,6 +1,6 @@
 // Service worker du Chemin du Roi : tout le jeu est gardé à l'installation, il se joue hors ligne.
 // VERSION est l'empreinte des fichiers du jeu : node tools/version.js chemin-du-roi la met à jour.
-const VERSION = 'chemin-du-roi-7df22e356c';
+const VERSION = 'chemin-du-roi-76486f154f';
 const PERSOS = ['sage', 'enfant', 'lina', 'malo', 'ines', 'sacha', 'yuna'];
 const IMAGES = ['titre', 'carte', 'fond-portrait-automne', 'fond-paysage-automne', 'fond-portrait-hiver', 'fond-paysage-hiver', 'fond-portrait-printemps', 'fond-paysage-printemps', 'fond-portrait-ete', 'fond-paysage-ete', 'histoire-1', 'histoire-2', 'histoire-fin', 'enfant-marche', 'enfant-pense', 'etoile', 'etoile-vide', 'pomme',
   ...PERSOS, ...PERSOS.map(p => p + '-joie'), ...[1, 2, 3, 4, 5, 6, 7, 8].map(n => 'medaille-' + n),

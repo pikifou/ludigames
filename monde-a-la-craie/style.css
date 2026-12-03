@@ -458,6 +458,20 @@ html.sans-voix .lisible { cursor: auto; }
   .jauge i { width: 12px; height: 12px; }
   .page-chemin .niveau { min-height: 40px; padding: .2em .3em .3em; }
 }
+/* Téléphone en portrait (360 × 640) : le même chemin un peu resserré, pour que « Explorer la carte » et « Retour » restent à l'écran. */
+@media (orientation: portrait) and (max-height: 700px) {
+  .page-chemin { gap: .3em; }
+  .page-chemin .nina-tete { width: 34px; height: 34px; }
+  .page-chemin .bulle { font-size: 13px; padding: .4em .6em; }
+  .page-chemin .chemin-niveau { gap: 4px; }
+  .page-chemin .jauge { gap: 3px; }
+  .page-chemin .jauge i { width: 12px; height: 12px; }
+  .page-chemin .sceau { width: 78px; height: 78px; font-size: 13px; }
+  .page-chemin .sceau svg { width: 15px; height: 15px; }
+  .page-chemin .sceau small { font-size: 11px; white-space: nowrap; }
+  .page-chemin .boutons { margin: 2px 0 0; gap: 8px; }
+  .page-chemin .niveau { min-height: 40px; padding: .2em .3em .3em; }
+}
 
 /* Fin de manche : la jauge qui avance. */
 .fin-jauge { display: flex; align-items: center; justify-content: center; gap: 8px; }
